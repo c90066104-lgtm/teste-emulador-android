@@ -27,7 +27,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          nohup Xvfb :99 -screen 0 1200x2600x24 > /tmp/xvfb.log 2>&1 &
+          nohup Xvfb :99 -screen 0 500x1100x24 > /tmp/xvfb.log 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
           sleep 2
           echo "Tela virtual pronta."
@@ -52,7 +52,7 @@ jobs:
             adb shell input keyevent 82
             mkdir -p ~/.vnc
             x11vnc -storepasswd "$TELA_SENHA" ~/.vnc/passwd
-            x11vnc -display :99 -rfbauth ~/.vnc/passwd -forever -shared -bg -o /tmp/x11vnc.log
+            x11vnc -display :99 -nocursor -rfbauth ~/.vnc/passwd -forever -shared -bg -o /tmp/x11vnc.log
             nohup websockify --web=/usr/share/novnc 6080 localhost:5900 > /tmp/novnc.log 2>&1 &
             sleep 2
             nohup /tmp/cloudflared tunnel --url http://localhost:6080 > /tmp/tunel.log 2>&1 &
