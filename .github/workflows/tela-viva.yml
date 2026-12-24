@@ -56,17 +56,4 @@ jobs:
             nohup websockify --web=/usr/share/novnc 6080 localhost:5900 > /tmp/novnc.log 2>&1 &
             sleep 2
             nohup /tmp/cloudflared tunnel --url http://localhost:6080 > /tmp/tunel.log 2>&1 &
-            for i in $(seq 1 30); do
-              URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log | head -1)
-              if [ -n "$URL" ]; then break; fi
-              sleep 2
-            done
-            echo "==============================================="
-            echo "ABRE ESSE LINK NO NAVEGADOR:"
-            echo "$URL/vnc.html?autoconnect=true&resize=scale"
-            echo "Senha: 1234"
-            echo "==============================================="
-            MIN=$MINUTOS
-            if [ "$MIN" -gt 300 ]; then MIN=300; fi
-            echo "Emulador ligado por $MIN minutos. Cancela o run pra desligar antes."
-            sleep $((MIN * 60))
+            for i in $(seq 1 30); do URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log | head -1); if [ -n "$URL" ]; then break; fi; sleep 2; done; echo "==============================================="; echo "ABRE ESSE LINK NO NAVEGADOR:"; echo "$URL/vnc.html?autoconnect=true&resize=scale"; echo "Senha: 1234"; echo "==============================================="; MIN=$MINUTOS; if [ "$MIN" -gt 300 ]; then MIN=300; fi; echo "Emulador ligado por $MIN minutos. Cancela o run pra desligar antes."; sleep $((MIN * 60))
