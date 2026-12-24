@@ -1,0 +1,49 @@
+name: Teste emulador Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/emulador.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Liberar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          nproc
+          free -h
+
+      - name: Ligar emulador e tirar print
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb devices
+            adb root
+            adb wait-for-device
+            adb shell id
+            adb shell getprop ro.build.version.release
+            adb shell screencap -p /sdcard/tela.png
+            adb pull /sdcard/tela.png ./tela.png
+
+      - name: Guardar print da tela
+        uses: actions/upload-artifact@v4
+        with:
+          name: tela-emulador
+          path: tela.png
