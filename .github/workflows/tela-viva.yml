@@ -1,0 +1,72 @@
+name: Emulador tela viva
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Quantos minutos deixar ligado (maximo 300)"
+        required: true
+        default: "60"
+
+permissions:
+  contents: read
+
+jobs:
+  tela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Preparar tela e tunel
+        env:
+          TELA_SENHA: "1234"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb x11vnc novnc websockify > /dev/null
+          curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          nohup Xvfb :99 -screen 0 1200x2600x24 > /tmp/xvfb.log 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          sleep 2
+          echo "Tela virtual pronta."
+
+      - name: Ligar emulador com tela ao vivo
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TELA_SENHA: "1234"
+          MINUTOS: ${{ inputs.minutos }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb devices
+            adb root
+            adb wait-for-device
+            adb shell input keyevent 82
+            mkdir -p ~/.vnc
+            x11vnc -storepasswd "$TELA_SENHA" ~/.vnc/passwd
+            x11vnc -display :99 -rfbauth ~/.vnc/passwd -forever -shared -bg -o /tmp/x11vnc.log
+            nohup websockify --web=/usr/share/novnc 6080 localhost:5900 > /tmp/novnc.log 2>&1 &
+            sleep 2
+            nohup /tmp/cloudflared tunnel --url http://localhost:6080 > /tmp/tunel.log 2>&1 &
+            for i in $(seq 1 30); do
+              URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log | head -1)
+              if [ -n "$URL" ]; then break; fi
+              sleep 2
+            done
+            echo "==============================================="
+            echo "ABRE ESSE LINK NO NAVEGADOR:"
+            echo "$URL/vnc.html?autoconnect=true&resize=scale"
+            echo "Senha: 1234"
+            echo "==============================================="
+            MIN=$MINUTOS
+            if [ "$MIN" -gt 300 ]; then MIN=300; fi
+            echo "Emulador ligado por $MIN minutos. Cancela o run pra desligar antes."
+            sleep $((MIN * 60))
